@@ -30,7 +30,6 @@
   <main id="main" class="wrap">
     <section id="about" class="intro" aria-labelledby="intro-title">
       <div class="intro-copy">
-        <p class="eyebrow">Ph.D. Student · RWTH Aachen University</p>
         <h1 id="intro-title">Jianye Xu</h1>
         <p>Hello! I'm Jianye, a Ph.D. student at the <a href="https://www.embedded.rwth-aachen.de/">Chair of Embedded Software (Informatik 11)</a>, Department of Computer Science, RWTH Aachen University, supervised by <a href="https://www.unibw.de/cas-en/team/bassam-alrifaee">Prof. Bassam Alrifaee</a> and <a href="https://www.embedded.rwth-aachen.de/cms/embedded/der-lehrstuhl/mitarbeiteruebersicht/~bfkegn/stefan-kowalewski/?allou=1&amp;lidx=1">Prof. Stefan Kowalewski</a>.</p>
         <p>My research focuses on <strong>learning- and optimization-based distributed multi-agent decision-making</strong>. During my Ph.D. studies, I am particularly interested in the interplay between <strong>reinforcement learning</strong> and <strong>control barrier functions</strong>, with applications to connected and automated vehicles.</p>
@@ -46,12 +45,8 @@
       <div class="section-heading"><h2 id="research-title">Publications</h2></div>
       <p class="section-intro">My research connects multi-agent reinforcement learning, optimal control, and connected and automated vehicles, from decision-making in simulation to safe robotic systems.</p>
       <figure class="lab-clip"><video src="/assets/cpm-lab.mp4" poster="/assets/cpm-lab.jpg" width="1200" height="380" muted playsinline controls preload="metadata" aria-label="Seven small-scale automated vehicles driving with a MARL policy in the Cyber-Physical Mobility Lab"></video><figcaption>Zero-shot deployment of a MARL policy from simulation in our <a href="https://cpm.lrt.unibw.de/">Cyber-Physical Mobility Lab (CPM Lab)</a>.</figcaption></figure>
-      <p class="research-note"><span class="selected-key">★</span> Selected work on pale blue <span class="separator">·</span> Gray titles mark preprints. Papers listed by year, newest first.</p>
-      <div id="publication-filters" class="filters" hidden>
-        <div role="group" aria-label="Publication selection" class="filter-row"><span class="filter-label">Show</span>{{STATUS_FILTERS}}</div>
-        <div role="group" aria-label="Publication tag" class="filter-row"><span class="filter-label">Tag</span>{{TAG_FILTERS}}</div>
-      </div>
-      <p id="publication-count" class="result-count" role="status" aria-live="polite" aria-atomic="true">{{COUNT}} publications</p>
+      <div id="publication-filters" class="filters filter-row" role="group" aria-label="Filter publications" hidden>{{FILTERS}}</div>
+      <p class="result-count"><span id="publication-count" role="status" aria-live="polite" aria-atomic="true">{{COUNT}} publications</span> <button id="clear-filters" class="text-button" type="button" hidden>Show all</button></p>
       <div id="publications" class="publication-scroll" role="region" aria-label="Publication list" tabindex="0">{{PUBLICATIONS}}</div>
       <p id="empty-results" hidden>No publications match these filters. <button id="reset-filters" class="text-button" type="button">Show all publications</button></p>
     </section>

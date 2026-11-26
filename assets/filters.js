@@ -1,18 +1,26 @@
-export const publicationTypes = ['all', 'selected'];
-export const publicationTags = ['all', 'Learning', 'Safe Control', 'CAVs'];
+export const publicationTags = ['Learning', 'Safe Control', 'CAVs'];
 
-export function matchesPublication(publication, type, tag) {
-  const matchesType = type === 'all' || (type === 'selected' && publication.selected);
-  return matchesType && (tag === 'all' || publication.tags.includes(tag));
+// No active filter shows everything. "Selected" narrows to selected papers;
+// active tags show papers with any of them.
+export function matchesPublication(publication, { selected, tags }) {
+  return (!selected || publication.selected) && (tags.length === 0 || tags.some(tag => publication.tags.includes(tag)));
 }
 
 export function readFilters(search) {
   const params = new URLSearchParams(search);
-  // Preserve shared links from before the tag rename.
-  const previousTag = params.get('tag') ?? params.get('area');
-  const tag = previousTag === 'MARL' ? 'Learning' : previousTag;
+  // Preserve shared links from before the tag rename (area=, MARL).
+  const raw = (params.get('tag') ?? params.get('area') ?? '').split(',').map(tag => tag === 'MARL' ? 'Learning' : tag);
   return {
-    type: publicationTypes.includes(params.get('type')) ? params.get('type') : 'all',
-    tag: publicationTags.includes(tag) ? tag : 'all',
+    selected: params.get('type') === 'selected',
+    tags: publicationTags.filter(tag => raw.includes(tag)),
   };
+}
+
+export function writeFilters(url, { selected, tags }) {
+  url.searchParams.delete('area');
+  if (selected) url.searchParams.set('type', 'selected');
+  else url.searchParams.delete('type');
+  if (tags.length) url.searchParams.set('tag', tags.join(','));
+  else url.searchParams.delete('tag');
+  return url;
 }

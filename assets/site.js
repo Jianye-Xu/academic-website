@@ -1,4 +1,4 @@
-import { matchesPublication, readFilters } from './filters.js';
+import { matchesPublication, readFilters, writeFilters } from './filters.js';
 
 // Keep anchors clear of the header when navigation wraps or text is enlarged.
 const header = document.querySelector('.site-header');
@@ -21,12 +21,13 @@ for (const element of scrollWindows) {
   element.addEventListener('toggle', () => updateScrollHint(element), true);
 }
 
+// Filters are on/off toggles; with none active, every paper shows.
 const filterPanel = document.querySelector('#publication-filters');
 const buttons = [...filterPanel.querySelectorAll('button')];
+const clearButton = document.querySelector('#clear-filters');
 const publications = [...document.querySelectorAll('.publication')].map(element => ({
   element,
   selected: element.dataset.selected === 'true',
-  status: element.dataset.status,
   tags: element.dataset.tags.split('|'),
 }));
 let filters = readFilters(location.search);
@@ -34,40 +35,44 @@ let filters = readFilters(location.search);
 function applyFilters(updateURL = false) {
   let count = 0;
   for (const publication of publications) {
-    const visible = matchesPublication(publication, filters.type, filters.tag);
+    const visible = matchesPublication(publication, filters);
     publication.element.hidden = !visible;
     if (visible) count++;
   }
   for (const button of buttons) {
-    button.setAttribute('aria-pressed', String(filters[button.dataset.group] === button.dataset.value));
+    const active = button.dataset.filter === 'selected' ? filters.selected : filters.tags.includes(button.dataset.tag);
+    button.setAttribute('aria-pressed', String(active));
   }
-  document.querySelector('#publication-count').textContent = `${count} of ${publications.length} publications`;
+  const filtered = filters.selected || filters.tags.length > 0;
+  document.querySelector('#publication-count').textContent = filtered ? `${count} of ${publications.length} publications` : `${publications.length} publications`;
+  clearButton.hidden = !filtered;
   document.querySelector('#empty-results').hidden = count !== 0;
   scrollWindows.forEach(updateScrollHint);
   if (updateURL) {
     document.querySelector('#publications').scrollTop = 0;
-    const url = new URL(location.href);
-    url.searchParams.delete('area');
-    for (const key of ['type', 'tag']) {
-      if (filters[key] === 'all') url.searchParams.delete(key);
-      else url.searchParams.set(key, filters[key]);
-    }
-    history.replaceState(null, '', url);
+    history.replaceState(null, '', writeFilters(new URL(location.href), filters));
   }
+}
+
+function clearFilters() {
+  filters = { selected: false, tags: [] };
+  applyFilters(true);
+  buttons[0].focus();
 }
 
 filterPanel.hidden = false;
 filterPanel.addEventListener('click', event => {
-  const button = event.target.closest('button[data-group]');
+  const button = event.target.closest('button');
   if (!button) return;
-  filters[button.dataset.group] = button.dataset.value;
+  if (button.dataset.filter === 'selected') filters.selected = !filters.selected;
+  else {
+    const tag = button.dataset.tag;
+    filters.tags = filters.tags.includes(tag) ? filters.tags.filter(t => t !== tag) : [...filters.tags, tag];
+  }
   applyFilters(true);
 });
-document.querySelector('#reset-filters').addEventListener('click', () => {
-  filters = { type: 'all', tag: 'all' };
-  applyFilters(true);
-  buttons[0].focus();
-});
+clearButton.addEventListener('click', clearFilters);
+document.querySelector('#reset-filters').addEventListener('click', clearFilters);
 window.addEventListener('popstate', () => {
   filters = readFilters(location.search);
   applyFilters();
@@ -144,14 +149,12 @@ const legacyAnchors = { biography: 'education', publications: 'research', projec
   'beerwerth-2026-zeroshot': 'beerwerth2026zeroshot',
   'xu-2026-safety': 'xu2026safety',
   'xu-2026-smallscale': 'xu2026smallscale',
-  'xu-2025-highorder': 'xu2025highorder',
   'xu-2025-learningbased': 'xu2025learningbased',
   'xu-2025-realtime': 'xu2025realtime',
   'mokhtarian-2024-survey': 'mokhtarian2024survey',
   'schafer-2024-educational': 'schafer2024educational',
   'scheffe-2024-limiting': 'scheffe2024limiting',
-  'xu-2024-sigmarl': 'xu2024sigmarl',
-  'xu-2024-xpmarl': 'xu2024xpmarl' };
+  'xu-2024-sigmarl': 'xu2024sigmarl' };
 if (legacyAnchors[location.hash.slice(1)]) {
   location.replace(`${location.pathname}${location.search}#${legacyAnchors[location.hash.slice(1)]}`);
 }
@@ -167,46 +170,11 @@ if (linkedPaper instanceof HTMLDetailsElement) {
   linkedPaper.open = true;
 }
 
-// Enhance native click/keyboard disclosures with mouse hover previews.
-for (const details of document.querySelectorAll('.award-details')) {
-  let openedByHover = false;
-  details.addEventListener('pointerenter', event => {
-    if (event.pointerType !== 'mouse' || details.open) return;
-    openedByHover = true;
-    details.open = true;
-  });
-  // Keep the mouse preview next to the pointer, clamped to the viewport.
-  details.addEventListener('pointermove', event => {
-    if (event.pointerType !== 'mouse' || !openedByHover) return;
-    const width = Math.min(420, window.innerWidth - 24);
-    details.classList.add('follow');
-    details.style.setProperty('--tip-x', `${Math.max(12, Math.min(event.clientX + 14, window.innerWidth - width - 12))}px`);
-    details.style.setProperty('--tip-y', `${event.clientY + 18}px`);
-  });
-  details.addEventListener('pointerleave', () => {
-    if (openedByHover) details.open = false;
-    openedByHover = false;
-    details.classList.remove('follow');
-  });
-  details.querySelector('summary').addEventListener('focus', event => {
-    if (event.target.matches(':focus-visible')) details.open = true;
-  });
-  details.addEventListener('focusout', () => {
-    details.open = false;
-    details.classList.remove('follow');
-    openedByHover = false;
-  });
-  details.querySelector('summary').addEventListener('click', () => {
-    openedByHover = false;
-    details.classList.remove('follow');
-  });
-  document.addEventListener('keydown', event => {
-    if (event.key === 'Escape') {
-      details.open = false;
-      openedByHover = false;
-    }
-  });
-}
+// Award and thesis details are native disclosures that expand inline on click or Enter; Escape closes them.
+document.addEventListener('keydown', event => {
+  if (event.key !== 'Escape') return;
+  for (const details of document.querySelectorAll('.award-details[open]')) details.open = false;
+});
 
 // Start the lab clip once, when half of it first scrolls into view; it then stops on its last frame.
 const labClip = document.querySelector('.lab-clip video');

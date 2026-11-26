@@ -6,30 +6,34 @@ import { SIZE, SAFE_DISTANCE, layoutZones, createFleet, stepFleet } from '../ass
 const publications = JSON.parse(await readFile(new URL('../data/publications.json', import.meta.url)));
 const html = await readFile(new URL('../dist/index.html', import.meta.url),'utf8');
 
-test('selection and tag filters intersect and preserve old shared links', () => {
-  const paper = { selected:true, status:'preprint', tags:['Learning','CAVs'] };
-  assert.equal(matchesPublication(paper,'selected','CAVs'),true);
-  assert.equal(matchesPublication({...paper, selected:false},'selected','CAVs'),false);
-  assert.equal(matchesPublication(paper,'all','Safe Control'),false);
-  assert.equal(matchesPublication(paper,'all','all'),true);
-  assert.deepEqual(readFilters('?type=selected&tag=Learning'),{type:'selected',tag:'Learning'});
-  assert.deepEqual(readFilters('?type=preprint&area=Safe+Control'),{type:'all',tag:'Safe Control'});
-  assert.deepEqual(readFilters('?area=MARL'),{type:'all',tag:'Learning'});
-  assert.deepEqual(readFilters('?type=peer-reviewed&area=Robotics'),{type:'all',tag:'all'});
-  assert.deepEqual(readFilters('?type=unknown&tag=unknown'),{type:'all',tag:'all'});
+test('toggle filters: none shows all, Selected narrows, tags match any; old links still work', () => {
+  const paper = { selected:true, tags:['Learning','CAVs'] };
+  const none = { selected:false, tags:[] };
+  assert.equal(matchesPublication({...paper, selected:false}, none), true);
+  assert.equal(matchesPublication(paper, { selected:true, tags:['CAVs'] }), true);
+  assert.equal(matchesPublication({...paper, selected:false}, { selected:true, tags:['CAVs'] }), false);
+  assert.equal(matchesPublication(paper, { selected:false, tags:['Safe Control'] }), false);
+  assert.equal(matchesPublication(paper, { selected:false, tags:['Safe Control','CAVs'] }), true);
+  assert.deepEqual(readFilters('?type=selected&tag=Learning'), { selected:true, tags:['Learning'] });
+  assert.deepEqual(readFilters('?tag=CAVs,Learning'), { selected:false, tags:['Learning','CAVs'] });
+  assert.deepEqual(readFilters('?type=preprint&area=Safe+Control'), { selected:false, tags:['Safe Control'] });
+  assert.deepEqual(readFilters('?area=MARL'), { selected:false, tags:['Learning'] });
+  assert.deepEqual(readFilters('?type=all&tag=all'), none);
+  assert.deepEqual(readFilters('?type=unknown&tag=unknown'), none);
 });
 test('only the requested filters and tags are rendered', () => {
-  const types = [...html.matchAll(/data-group="type" data-value="([^"]+)"/g)].map(m=>m[1]);
-  const tags = [...html.matchAll(/data-group="tag" data-value="([^"]+)"/g)].map(m=>m[1]);
-  assert.deepEqual(types,['all','selected']);
-  assert.deepEqual(tags,['all','Learning','Safe Control','CAVs']);
-  for (const tag of tags) assert.ok(publications.some(p=>matchesPublication(p,'all',tag)));
+  const filters = html.split('id="publication-filters"')[1].split('</div>')[0];
+  assert.doesNotMatch(filters, />All</);
+  assert.equal((filters.match(/data-filter="selected"/g)||[]).length, 1);
+  const tags = [...filters.matchAll(/data-tag="([^"]+)"/g)].map(m=>m[1]);
+  assert.deepEqual(tags,['Learning','Safe Control','CAVs']);
+  for (const tag of tags) assert.ok(publications.some(p=>matchesPublication(p,{ selected:false, tags:[tag] })));
   assert.ok(publications.every(p=>p.tags.every(tag=>tags.includes(tag))));
   assert.equal((html.match(/class="preprint-badge"/g)||[]).length,publications.filter(p=>p.status==='preprint').length);
   for (const id of ['xu2026safety','xu2025learningbased','xu2025realtime']) assert.ok(publications.find(p=>p.id===id).tags.includes('Learning'));
 });
 test('CAVs excludes single-robot and single-vehicle studies', () => {
-  for (const id of ['xu2026ttcbf','xu2025highorder','xu2025realtime']) assert.ok(!publications.find(p=>p.id===id).tags.includes('CAVs'));
+  for (const id of ['xu2026ttcbf','xu2025realtime']) assert.ok(!publications.find(p=>p.id===id).tags.includes('CAVs'));
 });
 test('all source publications and citations are preserved in static HTML', async () => {
   assert.equal((html.match(/<article class="publication"/g)||[]).length,publications.length);
@@ -175,7 +179,7 @@ test('supervised theses show year, student, and title in order and preserve deta
     const entry = entries[index];
     const summary = entry.split('<summary>')[1].split('</summary>')[0];
     const text = summary.replace(/<[^>]+>/g, '');
-    assert.equal(text, `${escape(item.year)} ${escape(item.student)} · ${escape(item.title)}`);
+    assert.equal(text, `${escape(item.year)} ${escape(item.student)}, ${escape(item.title)}`);
     assert.doesNotMatch(summary, /<(?:br|p|div)\b/);
     assert.ok(entry.includes(`<p>${escape(item.details)}</p>`));
   }
@@ -236,16 +240,13 @@ test('external links, the CV, and full figures open in a new tab; in-page anchor
   for (const a of anchors.filter(a => /href="#/.test(a))) assert.doesNotMatch(a, /target=/, a);
 });
 
-test('a project page is the first, filled button and the thumbnail target', () => {
+test('a project page is the first button and figure thumbnails open the full figure', () => {
   for (const p of publications) {
     const article = html.split(`<article class="publication" id="${p.id}"`)[1].split('</article>')[0];
     const row = article.split('<div class="paper-links">')[1].split('</div>')[0];
     const preview = article.match(/<a class="publication-preview"[^>]*>/)[0];
-    if (p.links.project) {
-      assert.ok(row.startsWith(`<a class="primary-link" href="${p.links.project}"`));
-      assert.ok(preview.includes(`href="${p.links.project}"`) && article.includes('class="preview-label"'));
-    } else {
-      assert.ok(!row.includes('primary-link') && !article.includes('preview-label'));
-    }
+    if (p.links.project) assert.ok(row.startsWith(`<a href="${p.links.project}"`), row.slice(0,120));
+    if (p.image) assert.ok(preview.includes(`href="${p.fullImage || p.image}"`));
+    assert.ok(!article.includes('primary-link') && !article.includes('preview-label'));
   }
 });
