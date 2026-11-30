@@ -8,6 +8,30 @@ const updateHeaderHeight = () => {
 updateHeaderHeight();
 new ResizeObserver(updateHeaderHeight).observe(header);
 
+// Mark the nav link of the section currently being read: the last section whose
+// top has passed a line just below the header, or the last one at the page bottom.
+const navLinks = [...header.querySelectorAll('nav a[href^="#"]')];
+const navSections = navLinks.map(link => document.getElementById(link.hash.slice(1)));
+let navFrame = 0;
+const updateCurrentNav = () => {
+  navFrame = 0;
+  const line = header.getBoundingClientRect().height + window.innerHeight * 0.25;
+  const atBottom = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2;
+  let current = -1;
+  navSections.forEach((section, i) => {
+    if (section && section.getBoundingClientRect().top <= line) current = i;
+  });
+  if (atBottom) current = navSections.length - 1;
+  navLinks.forEach((link, i) => {
+    if (i === current) link.setAttribute('aria-current', 'location');
+    else link.removeAttribute('aria-current');
+  });
+};
+const scheduleNavUpdate = () => { navFrame ||= requestAnimationFrame(updateCurrentNav); };
+window.addEventListener('scroll', scheduleNavUpdate, { passive: true });
+window.addEventListener('resize', scheduleNavUpdate);
+updateCurrentNav();
+
 // Fade the bottom edge of a scroll window while more content lies below it,
 // since overlay scrollbars give no hint that the window scrolls.
 const scrollWindows = [...document.querySelectorAll('.news-scroll, .publication-scroll')];

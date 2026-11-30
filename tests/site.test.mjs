@@ -186,9 +186,9 @@ test('supervised theses show year, student, and title in order and preserve deta
 });
 
 
-test('CV section order and Professional Activities hierarchy are preserved', () => {
+test('CV section order and Activities hierarchy are preserved', () => {
   const headings = [...html.matchAll(/<h2 id="[^"]+">([^<]+)<\/h2>/g)].map(match => match[1]);
-  assert.deepEqual(headings, ['News', 'Publications', 'Education', 'Awards', 'Professional Activities', 'Teaching and Mentoring']);
+  assert.deepEqual(headings, ['News', 'Publications', 'Education', 'Awards', 'Activities', 'Teaching']);
   const activities = html.split('id="professional-activities"')[1].split('<section id="teaching"')[0];
   const subheadings = [...activities.matchAll(/<h3 class="subheading" id="[^"]+">([^<]+)<\/h3>/g)].map(match => match[1]);
   assert.deepEqual(subheadings, ['Program Committee', 'Invited Talks', 'Journal Reviewing', 'Conference Reviewing', 'Membership']);
